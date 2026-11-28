@@ -13,7 +13,7 @@ use crate::error::DictionaryError;
 
 use super::embedder::Embedder;
 use super::index::{SemanticIndex, SemanticMatch};
-use super::{HYBRID_GATE_SCORE, MIN_SIMILARITY, RRF_K, SEMANTIC_TOP_K};
+use super::{HYBRID_GATE_SCORE, MIN_SIMILARITY, RRF_K, SEMANTIC_TOP_K, SINGLE_WORD_MIN_SIMILARITY};
 
 /// Tuning for one hybrid query.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -82,15 +82,11 @@ pub fn search_hybrid_traced(
     };
     trace.embedding_ms = started.elapsed().as_millis();
 
+    let min_similarity = semantic_min_similarity(request.query.trim(), options);
     let semantic = if request.scope == Scope::All {
-        index.search(&query_vector, options.top_k, options.min_similarity)
+        index.search(&query_vector, options.top_k, min_similarity)
     } else {
-        index.search_scoped(
-            &query_vector,
-            options.top_k,
-            options.min_similarity,
-            request.scope,
-        )
+        index.search_scoped(&query_vector, options.top_k, min_similarity, request.scope)
     };
     let semantic = match semantic {
         Ok(semantic) => semantic,
@@ -113,6 +109,18 @@ pub fn search_hybrid_traced(
         fuse(dictionary, lexical, &semantic, request.limit)
     };
     Ok((response, trace))
+}
+
+fn is_single_word_query(query: &str) -> bool {
+    !query.is_empty() && !query.chars().any(char::is_whitespace)
+}
+
+fn semantic_min_similarity(query: &str, options: HybridOptions) -> f32 {
+    if is_single_word_query(query) {
+        options.min_similarity.max(SINGLE_WORD_MIN_SIMILARITY)
+    } else {
+        options.min_similarity
+    }
 }
 
 /// True when the lexical gate is open and the query is not pure pinyin.
@@ -883,6 +891,20 @@ mod tests {
     }
 
     #[test]
+    fn single_word_queries_raise_the_semantic_similarity_floor() {
+        let options = HybridOptions::default();
+        assert_eq!(semantic_min_similarity("taoist", options), 0.445);
+        assert_eq!(semantic_min_similarity("气", options), 0.445);
+        assert_eq!(semantic_min_similarity("qi gong", options), 0.30);
+        assert_eq!(semantic_min_similarity("wind-cold headache", options), 0.30);
+        let stricter = HybridOptions {
+            min_similarity: 0.55,
+            ..options
+        };
+        assert_eq!(semantic_min_similarity("taoist", stricter), 0.55);
+    }
+
+    #[test]
     fn hybrid_search_embeds_once_and_returns_semantic_hits() {
         let dictionary = dictionary();
         let embedder = FakeEmbedder::new(8);
@@ -907,7 +929,7 @@ mod tests {
         )
         .unwrap();
         let request = SearchRequest {
-            query: "zzz".to_owned(),
+            query: "zzz zzz".to_owned(),
             scope: Scope::All,
             limit: 10,
         };

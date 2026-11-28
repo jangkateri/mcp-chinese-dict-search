@@ -29,6 +29,13 @@ pub const SEMANTIC_TOP_K: usize = 20;
 /// Default minimum cosine similarity for a semantic candidate.
 pub const MIN_SIMILARITY: f32 = 0.30;
 
+/// Higher cosine floor for a one-word query.
+///
+/// A single word gives the embedding model too little context; the ordinary
+/// floor admits weak, unrelated neighbors. Full paraphrases keep the normal
+/// profile floor.
+pub const SINGLE_WORD_MIN_SIMILARITY: f32 = 0.445;
+
 pub use build::{BuildResult, DEFAULT_BATCH_SIZE, build_index};
 pub use document::{DOCUMENT_VERSION, DocumentProfile, SemanticDocument, build_documents};
 pub use embedder::{Embedder, FakeEmbedder};

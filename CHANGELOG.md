@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Single-word semantic queries now use a stricter `0.445` cosine similarity floor. Weak matches—such
+  as the unrelated neighbors returned for `taoist`—fall back to lexical retrieval, while useful
+  one-word biomedical synonyms such as `pruritus` (`itching`) and `arthralgia` (`limb joint pain`)
+  still reach their entries.
+
 ## [0.6.1] — 2026-11-27
 
 ### Added

@@ -635,9 +635,11 @@ share no token with the entry:
 2. The embedding model is consulted only when the best lexical score is **below 300**; exact
    anchors, exact pinyin, exact Han, and strong lexical hits never embed.
 3. Pure pinyin queries stay on the pinyin/fuzzy path and never embed.
-4. Semantic candidates are merged with reciprocal-rank fusion (`k = 60`); semantic-only hits are
+4. A one-word query uses a stricter **0.445** cosine floor; weak single-word vector matches fall
+   back to lexical instead of returning unrelated semantic neighbors.
+5. Semantic candidates are merged with reciprocal-rank fusion (`k = 60`); semantic-only hits are
    labelled `semantic` and score 200–299. Lexical hits at ≥600 are pinned ahead.
-5. If Ollama is down, the model is missing, the index is stale, or an embedding fails, the response
+6. If Ollama is down, the model is missing, the index is stale, or an embedding fails, the response
    is the normal lexical response (unless `--require-semantic` made startup fail).
 
 Only loopback Ollama is accepted (`127.0.0.1`, `localhost`, `::1`). Ollama Cloud and other remote
