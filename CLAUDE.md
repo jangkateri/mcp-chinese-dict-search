@@ -37,7 +37,8 @@ when a page directory is configured. `semantic/` (default feature; inert until c
 Ollama client, model profiles, flat index, gated fusion, and serving engine. `schema.rs` derives each tool's `outputSchema` from the
 serialized response type, so the advertised contract and the payload cannot drift.
 `dictionary/linked.rs` builds the one-time linked copy (`--build-linked-data`) that restores the
-anchors the conversion dropped. The dictionary is immutable after startup.
+anchors the conversion dropped, and `dictionary/export.rs` writes the deterministic term index
+(`--export-term-index`) for another server. The dictionary is immutable after startup.
 
 ## Behavior Guidelines
 
@@ -193,6 +194,11 @@ Strong success criteria let the work proceed independently. Weak criteria ("make
 require constant clarification.
 
 ## Project-specific rules
+
+### Non-goals
+
+Additional Chinese-medicine books and a research/RAG mode belong to a separate corpus server; this
+server remains a single-dictionary lookup and relationship server.
 
 ### Data and copyright
 

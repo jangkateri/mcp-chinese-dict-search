@@ -597,6 +597,50 @@ keep it out of git and `dist/`. Running the build again from an already linked c
 nothing; rebuild it after changing the source data. A linked copy also carries a
 `dictionary-title.txt` sidecar so citations keep the source title.
 
+## Term-index export for another server
+
+A separate corpus server can resolve its extracted terms without one tool call per term. Export a
+deterministic JSON array once from the same dictionary:
+
+```sh
+mcp-chinese-dict-search --data "C:/mcp-dict-data" \
+  --export-term-index "C:/mcp-dict-data/term-index.json"
+```
+
+Each object contains the normalized pinyin keys, the Han forms, the display headword, the
+`get_entry` locator, and the source:
+
+```json
+{
+  "key_tone": "jia3 gen1 tang1",
+  "key_toneless": "jia gen tang",
+  "han_simplified": ["甲根汤"],
+  "han_traditional": ["甲根湯"],
+  "headword": "Jia Decoction",
+  "anchor": "Jia Decoction",
+  "source": "formulas"
+}
+```
+
+- `key_tone` and `key_toneless` are produced by the same normalization as query lookup, not copied
+  from the raw alias spelling.
+- A normalized key that resolves to several entries emits one record per target, so every record
+  has exactly one locator. Records are sorted by `key_tone`, then source, then `anchor`, then
+  `key_toneless`; two runs over unchanged data are byte-identical.
+- `anchor` is the value to pass to `get_entry`: a citation anchor such as `a1ALP` for a main entry,
+  an appendix identifier or term, or a weights-section number. The export checks every locator
+  through `get_entry` before writing and fails rather than emit a dead target.
+- Main entries without a citation anchor use their normalized headword; appendix entries without
+  pinyin use their normalized term or identifier; weights sections use their normalized title and
+  section number. A record with an empty `key_tone` is a toneless or non-pinyin fallback.
+- The export contains no entry body text, but it is still derived from the user-supplied
+  copyrighted dictionary. Keep it out of git and `dist/`. The documented filename pattern is
+  covered by `.gitignore` (`term-index*.json`); use that pattern or add your chosen name.
+
+The command reports the record count and the count by source on stderr, then exits without reading
+stdin. It is mutually exclusive with `--build-indices`, `--build-linked-data`, and
+`--build-semantic-index`.
+
 ## Configuration
 
 | Flag | Environment | Default | Meaning |
@@ -608,6 +652,7 @@ nothing; rebuild it after changing the source data. A linked copy also carries a
 | `--pages-dir <path>` | `MCP_CHINESE_DICT_PAGES_DIR` | off | Write a Markdown page per `get_entry` result here and name it in the result, so citations can be clicked. Use a path without spaces. |
 | `--build-indices` | — | off | Rebuild the pinyin and Han lookup indices, write the cache, and exit without serving stdio. |
 | `--build-linked-data <dir>` | — | off | Copy the Markdown set into `<dir>`, insert the index anchors the conversion dropped, verify entries and links, and exit without serving. Point `--data` at the copy. |
+| `--export-term-index <path>` | — | off | Write a deterministic, sorted JSON term index for another server and exit without serving. The output is derived from the copyrighted dictionary and must stay out of git and `dist/`. |
 | `--ollama-url <url>` | `MCP_CHINESE_DICT_OLLAMA_URL` | `http://127.0.0.1:11434` | Loopback Ollama base URL; remote hosts and Ollama Cloud are rejected. |
 | `--embedding-model <name>` | `MCP_CHINESE_DICT_EMBEDDING_MODEL` | off | Ollama embedding model; supplying it enables gated hybrid retrieval. |
 | `--embedding-profile <path>` | `MCP_CHINESE_DICT_EMBEDDING_PROFILE` | built-in | Optional JSON override for query/document prefixes, instruction, `min_similarity`, `num_ctx`, and input guard. |
@@ -644,6 +689,9 @@ share no token with the entry:
 
 Only loopback Ollama is accepted (`127.0.0.1`, `localhost`, `::1`). Ollama Cloud and other remote
 hosts are rejected. The MCP process holds no model weights; Ollama owns the model session.
+
+The on-disk format — magic, header fields, record layout, vector normalization, validation, and
+model-identity rules — is specified in [`SEMANTIC-INDEX-FORMAT.md`](SEMANTIC-INDEX-FORMAT.md).
 
 Build and serve:
 
@@ -906,6 +954,10 @@ local query file to another machine to deploy the evaluator; no Python installat
   candidates with source lines, not manually reviewed facts. Formula ingredients include stated
   alternatives where one ingredient line offers a choice.
 - Additional books and a research/RAG mode remain deferred; see `PLAN.md` §15.
+- The semantic index is deliberately bounded at **100,000 records and 256 MiB**
+  (`src/semantic/index.rs`). At 1,024 dimensions the byte cap binds first, at roughly 65,000 f32
+  vectors, so this ceiling is a design boundary for one dictionary, not a corpus-scale index;
+  corpus-scale indexing belongs to the separate corpus server described in `PLAN.md` §15.
 - A toneless pinyin query can be ambiguous (`qi` matches qì and qí); exact entries are ranked
   first, and the caller can add the tone number to disambiguate.
 - Semantic retrieval requires a separate feature build, a local Ollama server, an installed

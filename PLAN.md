@@ -920,6 +920,7 @@ Exact lookup stays exact; suggestions are a recovery surface, not a fuzzy match:
 | `--pages-dir <path>` | `MCP_CHINESE_DICT_PAGES_DIR` | off | Write a Markdown page per `get_entry` result and name it in the result for clickable citations. |
 | `--build-indices` | — | off | Rebuild the pinyin and Han indices, write the cache, and exit without serving stdio. |
 | `--build-linked-data <dir>` | — | off | Copy the Markdown set, insert the dropped index anchors, verify entries and links, and exit without serving stdio. |
+| `--export-term-index <path>` | — | off | Write a deterministic, sorted JSON term index for another server; mutually exclusive with the other build modes. |
 | `--verbose` | — | off | Debug-level request handling and parse report. |
 | `-h`, `--help`, `--version` | — | — | Printed to stdout before an MCP client is attached. |
 
@@ -936,11 +937,14 @@ Startup sequence:
    headwords, parse failures.
 4. With `--build-indices`, rebuild the lookup indices, replace the cache file for the current
    fingerprint, log the key counts and cache path, and exit; nothing is read from stdin.
-5. Serve stdio.
-6. On stdin close, drain in-flight calls and exit 0.
+5. With `--export-term-index`, write the sorted term index, log the record count by source, and
+   exit; nothing is read from stdin.
+6. Serve stdio.
+7. On stdin close, drain in-flight calls and exit 0.
 
-Exit codes: `0` normal, `1` transport failure or a lookup cache that could not be written under
-`--build-indices`, `2` configuration or data error.
+Exit codes: `0` normal, `1` transport failure, a lookup cache that could not be written under
+`--build-indices`, or a term index that could not be written or validated under
+`--export-term-index`; `2` configuration or data error.
 
 ## 10. Error handling and diagnostics
 
@@ -1094,7 +1098,16 @@ English/mixed set with `embeddinggemma:latest`, hybrid recall@5 rose from 0.233 
 from 0.183 to 0.455, with 75 ms added p95, 20.66 MB additional MCP working set, and a 20.66 MiB
 index; the exact/pinyin/Chinese regression set kept top-1 at 1.0. The feature was accepted with
 documented limits in [`ENHANCEMENT-CHECKLIST.md`](ENHANCEMENT-CHECKLIST.md) (S4.7–S4.8).
-Additional Chinese-medicine books and a research mode remain deferred.
+Additional Chinese-medicine books and a research mode remain deferred. The index's byte layout,
+header, record encoding, validation rules, and model-identity contract are published in
+[`SEMANTIC-INDEX-FORMAT.md`](SEMANTIC-INDEX-FORMAT.md).
+
+The semantic index is deliberately scoped to this single dictionary: `MAX_RECORDS` is 100,000 and
+`MAX_INDEX_BYTES` is 256 MiB in `src/semantic/index.rs`. At 1,024 dimensions the byte cap is the
+binding limit (about 65,000 f32 vectors), so a corpus of several hundred thousand segments cannot
+be indexed here. That is a design boundary, not an oversight: corpus-scale indexing and any
+quantized `FORMAT_VERSION 2` belong to the separate corpus server. Raising the ceiling here would
+require a measured recall comparison against the current f32 index before adoption.
 
 ## 16. Decisions and open questions
 
@@ -1123,6 +1136,7 @@ mcp-chinese-dict-search/
 ├── PLAN.md                     # this document
 ├── CHECKLIST.md                # live completion tracker
 ├── CLAUDE.md                   # working rules
+├── SEMANTIC-INDEX-FORMAT.md    # normative v1 semantic-index format
 ├── LICENSE                     # MIT (code only)
 ├── .gitignore                  # target/, archive, logs, local data
 ├── dictionary.zip            # user-supplied; never committed
@@ -1157,5 +1171,7 @@ mcp-chinese-dict-search/
     ├── stdio_contract.rs
     ├── tools_e2e.rs
     ├── real_data.rs
+    ├── semantic_format.rs
+    ├── term_export.rs
     └── dist_bundle.rs
 ```

@@ -3,7 +3,30 @@
 All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.0] — 2026-11-29
+
+### Added
+
+- **`--export-term-index <path>`** writes a deterministic, sorted JSON term index for another
+  server: normalized tone-numbered and toneless pinyin keys, Han simplified/traditional forms,
+  display headword, a `get_entry` locator, and the source. A key shared by several entries emits
+  one record per target. The mode includes main entries and all four appendices, falls back to
+  normalized headwords/terms/identifiers when pinyin is absent, verifies every locator through
+  `get_entry` before writing, reports record counts by source on stderr, and is mutually exclusive
+  with the other build modes. The output is derived from the copyrighted dictionary and is
+  git-ignored (`term-index*.json`).
+- **Published `SEMANTIC-INDEX-FORMAT.md`**, the normative `MCDSEM01` version 1 specification:
+  file and header layout, source-byte mapping, record encoding, vector-normalization tolerance,
+  validation rules, dictionary and profile fingerprint algorithms, document construction, identity
+  fields, and cache-path naming. `tests/semantic_format.rs` pins the byte layout and rejection
+  behavior so the document and `src/semantic/index.rs` cannot drift.
+
+### Changed
+
+- Documented the semantic index's **100,000-record / 256 MiB** design ceiling in `README.md` and
+  `PLAN.md` §15, including the fact that the byte cap binds at about 65,000 f32 vectors at 1,024
+  dimensions. Corpus-scale indexing and any quantized format belong to the separate corpus server.
+- Recorded the single-dictionary non-goal in `CLAUDE.md`; no runtime behavior changed.
 
 ### Fixed
 
@@ -11,6 +34,21 @@ All notable changes to this project are documented here. The project follows
   as the unrelated neighbors returned for `taoist`—fall back to lexical retrieval, while useful
   one-word biomedical synonyms such as `pruritus` (`itching`) and `arthralgia` (`limb joint pain`)
   still reach their entries.
+
+### Verification
+
+- Default suite: 179 library + 2 evaluator + 37 integration tests; minimal suite: 122 library +
+  32 integration; clippy and fmt clean in both feature sets.
+- Existing Qwen3 semantic index verified against the published format: `MCDSEM01` version 1,
+  7,042 records, 1,024 dimensions, 28,879,512 bytes. Existing indexes remain reusable; the
+  package-version change does not invalidate them.
+- Real dictionary term export: 8,521 records (dictionary 7,282; meridian 403; medicinal 572;
+  formulas 261; weights 3), exit 0; two runs byte-identical.
+- Windows bundle: server, `evaluate-semantic.exe`, `INSTALL.md`, `install.ps1`, the config example,
+  `LICENSE`, `SHA256SUMS.txt`, and `CHANGELOG.md`; no dictionary data, model, index, cache, or
+  credential. See the release assets and `CHECKLIST.md` for the archive size and SHA-256.
+- Linux x64 musl archive is produced and attached by the tagged platform workflow; macOS remains
+  a local Apple Silicon/M4 build because hosted macOS capacity is unavailable.
 
 ## [0.6.1] — 2026-11-27
 

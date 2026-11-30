@@ -1,6 +1,6 @@
 # mcp-chinese-dict-search — Windows x64 installation
 
-**Version:** 0.6.1
+**Version:** 0.7.0
 
 This bundle contains the MCP stdio server for a local Markdown dictionary. It does **not** contain
 dictionary data. You supply your own `.zip` archive (or the extracted Markdown directory) in the
@@ -300,7 +300,7 @@ enable gated hybrid retrieval, install Ollama and a local embedding model. A sou
 default feature set; `--no-default-features` produces the minimal lexical-only binary.
 
 ```powershell
-# Source builds only: semantic is a default feature in 0.6.0.
+# Source builds only: semantic is a default feature since 0.6.0.
 # cargo build --release
 
 # embeddinggemma:latest is the CPU-friendly choice (2K context, 768 dimensions).
@@ -377,6 +377,21 @@ On the target machine:
    (and `--embedding-profile` for a non-default profile).
 
 Do not commit the index or place it in `dist/`; it is derived data and is ignored by git.
+
+## Term-index export
+
+For another server that resolves extracted terms against this dictionary, write the deterministic
+JSON term index without starting a client or using a model:
+
+```powershell
+.\mcp-chinese-dict-search.exe --data "C:\path\to\mcp-dict-data" `
+  --export-term-index "C:\path\to\term-index.json"
+```
+
+The export covers the main dictionary and all four appendices, reports record counts by source on
+stderr, and exits. It is mutually exclusive with the other build modes. The file contains no entry
+body text, but it is derived from the copyrighted dictionary: keep it out of git and `dist/`. The
+filename pattern `term-index*.json` is ignored by the repository.
 
 ## Offline evaluation
 

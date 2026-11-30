@@ -18,6 +18,7 @@ pub struct Options {
     pub verbose: bool,
     pub build_indices: bool,
     pub build_linked_data: String,
+    pub export_term_index: String,
     pub data: String,
     /// Display name used in citations; empty means "derive from the data path".
     pub title: String,
@@ -50,6 +51,8 @@ pub struct Config {
     pub pages_dir: Option<PathBuf>,
     /// `Some` means "build a linked copy here and exit without serving".
     pub build_linked_data: Option<PathBuf>,
+    /// `Some` means "write the term index here and exit without serving".
+    pub export_term_index: Option<PathBuf>,
     /// Loopback Ollama base URL.
     pub ollama_url: String,
     /// `Some` enables gated hybrid retrieval.
@@ -100,6 +103,9 @@ Options:
                        Copy the Markdown set into <dir>, insert the index anchors
                        missing from the conversion, verify entries and links, and
                        exit without serving stdio; point --data at the copy
+  --export-term-index <path>
+                       Write a deterministic, sorted JSON term index for another
+                       server and exit without serving stdio
   --ollama-url <url>   Loopback Ollama base URL (default: http://127.0.0.1:11434;
                        env MCP_CHINESE_DICT_OLLAMA_URL)
   --embedding-model <name>
@@ -148,6 +154,7 @@ pub fn parse_args(args: &[String], env: &HashMap<String, String>) -> Options {
         verbose: false,
         build_indices: false,
         build_linked_data: String::new(),
+        export_term_index: String::new(),
         data: env
             .get("MCP_CHINESE_DICT_DATA")
             .map(|value| value.trim().to_owned())
@@ -211,6 +218,15 @@ pub fn parse_args(args: &[String], env: &HashMap<String, String>) -> Options {
                 None => options
                     .errors
                     .push("--build-linked-data requires a value".to_owned()),
+            },
+            "--export-term-index" => match args.get(index + 1) {
+                Some(value) => {
+                    options.export_term_index = value.clone();
+                    index += 1;
+                }
+                None => options
+                    .errors
+                    .push("--export-term-index requires a value".to_owned()),
             },
             "--data" => match args.get(index + 1) {
                 Some(value) => {
@@ -306,11 +322,12 @@ pub fn parse_args(args: &[String], env: &HashMap<String, String>) -> Options {
 pub fn resolve_config(options: &Options) -> Result<Config, ConfigError> {
     let build_modes = usize::from(options.build_indices)
         + usize::from(!options.build_linked_data.trim().is_empty())
+        + usize::from(!options.export_term_index.trim().is_empty())
         + usize::from(options.build_semantic_index);
     if build_modes > 1 {
         return Err(ConfigError(
-            "Choose one build mode: --build-indices, --build-linked-data, or \
-             --build-semantic-index."
+            "Choose one build mode: --build-indices, --build-linked-data, \
+             --export-term-index, or --build-semantic-index."
                 .to_owned(),
         ));
     }
@@ -379,6 +396,8 @@ pub fn resolve_config(options: &Options) -> Result<Config, ConfigError> {
         (!options.pages_dir.trim().is_empty()).then(|| PathBuf::from(options.pages_dir.trim()));
     let build_linked_data = (!options.build_linked_data.trim().is_empty())
         .then(|| PathBuf::from(options.build_linked_data.trim()));
+    let export_term_index = (!options.export_term_index.trim().is_empty())
+        .then(|| PathBuf::from(options.export_term_index.trim()));
 
     let title = (!options.title.trim().is_empty()).then(|| options.title.trim().to_owned());
     let embedding_profile = (!options.embedding_profile.trim().is_empty())
@@ -393,6 +412,7 @@ pub fn resolve_config(options: &Options) -> Result<Config, ConfigError> {
         cache_dir,
         pages_dir,
         build_linked_data,
+        export_term_index,
         ollama_url: options.ollama_url.trim().trim_end_matches('/').to_owned(),
         embedding_model,
         embedding_profile,
@@ -564,6 +584,31 @@ mod tests {
     }
 
     #[test]
+    fn export_term_index_takes_a_destination_and_excludes_other_build_modes() {
+        let options = parse_args(
+            &args(&["--export-term-index", "term-index.json"]),
+            &HashMap::new(),
+        );
+        assert_eq!(options.export_term_index, "term-index.json");
+        assert!(options.errors.is_empty());
+
+        let missing = parse_args(&args(&["--export-term-index"]), &HashMap::new());
+        assert!(
+            missing
+                .errors
+                .iter()
+                .any(|error| error.contains("requires a value"))
+        );
+
+        let both = parse_args(
+            &args(&["--build-indices", "--export-term-index", "term-index.json"]),
+            &HashMap::new(),
+        );
+        let error = resolve_config(&both).expect_err("both build modes are rejected");
+        assert!(error.to_string().contains("Choose one build mode"));
+    }
+
+    #[test]
     fn usage_names_both_tools_and_the_data_flag() {
         let text = usage();
         assert!(text.contains("search_dictionary"));
@@ -578,6 +623,7 @@ mod tests {
         assert!(text.contains("--pages-dir"));
         assert!(text.contains("--build-indices"));
         assert!(text.contains("--build-linked-data"));
+        assert!(text.contains("--export-term-index"));
         assert!(text.contains("MCP_CHINESE_DICT_DATA"));
         assert!(text.contains("MCP_CHINESE_DICT_CACHE_DIR"));
         assert!(text.contains("MCP_CHINESE_DICT_PAGES_DIR"));

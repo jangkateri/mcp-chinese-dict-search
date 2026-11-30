@@ -1,6 +1,7 @@
 //! Dictionary loading, indexing, search, and exact-entry retrieval.
 
 pub mod appendix;
+pub mod export;
 mod fuzzy;
 pub(crate) mod graph;
 pub mod index;
@@ -19,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::DictionaryError;
 
+pub use export::{TermIndexRecord, TermIndexReport, export_term_index};
 pub use linked::{LinkReport, build_linked_data};
 pub use model::{
     Alias, AnchorTarget, AppendixEntry, AppendixRef, EdgeDirection, Entry, EntryAliases,

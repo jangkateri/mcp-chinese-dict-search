@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::config::{parse_args, resolve_config, usage};
-use crate::dictionary::{Dictionary, TITLE_FILE, build_linked_data};
+use crate::dictionary::{Dictionary, TITLE_FILE, build_linked_data, export_term_index};
 use crate::logging::Logger;
 use crate::pages::Pages;
 use crate::server::{McpServer, SERVER_NAME, SERVER_VERSION};
@@ -194,6 +194,29 @@ pub async fn run_with(args: Vec<String>, env: HashMap<String, String>) -> i32 {
     ));
     for warning in &report.warnings {
         logger.warn(warning.clone());
+    }
+
+    if let Some(destination) = &config.export_term_index {
+        return match export_term_index(&dictionary, destination) {
+            Ok(export) => {
+                let counts = export
+                    .by_source
+                    .iter()
+                    .map(|(source, count)| format!("{} {count}", source.as_str()))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                logger.info(format!(
+                    "exported {} term records to {}: {counts}",
+                    export.records,
+                    destination.display()
+                ));
+                EXIT_OK
+            }
+            Err(error) => {
+                eprintln!("{SERVER_NAME}: {error}");
+                EXIT_FAILURE
+            }
+        };
     }
 
     if options.build_indices {

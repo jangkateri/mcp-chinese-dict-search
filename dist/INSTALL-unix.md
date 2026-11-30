@@ -65,6 +65,20 @@ Only loopback Ollama is accepted. The package version no longer invalidates an
 index; dictionary content, model digest, dimensions, profile, index format, and
 document version must match.
 
+## Term-index export
+
+For another server that resolves extracted terms against this dictionary:
+
+```sh
+./mcp-chinese-dict-search \
+  --data /path/to/mcp-dict-data \
+  --export-term-index /path/to/term-index.json
+```
+
+The export covers the main dictionary and all four appendices and exits without
+reading stdin or contacting Ollama. The file is derived from the copyrighted
+dictionary; keep it out of git and release archives.
+
 ## MCP client example
 
 ```json

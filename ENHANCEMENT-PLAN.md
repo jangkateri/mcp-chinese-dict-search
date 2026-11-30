@@ -568,7 +568,7 @@ Rules:
 
 - No `--embedding-model` means lexical-only; no Ollama call, index load, or added memory.
 - `--build-semantic-index` requires `--embedding-model` and `--data`; it is mutually exclusive with
-  `--build-indices` and `--build-linked-data`.
+  `--build-indices`, `--build-linked-data`, and `--export-term-index`.
 - Serving with `--embedding-model` loads the digest-matched index. Missing or stale index/model
   starts lexical-only with a prominent warning by default. `--require-semantic` turns that into a
   startup configuration error. It is never rebuilt silently.

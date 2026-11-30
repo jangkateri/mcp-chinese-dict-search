@@ -5,6 +5,7 @@
 *.log
 *.lookup-cache-v*.json
 *.semantic-cache-*.bin
+term-index*.json
 queries.local.json
 evaluation-results*.json
 .credentials

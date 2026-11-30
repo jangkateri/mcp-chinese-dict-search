@@ -5,10 +5,10 @@ it records.**
 
 | Field | Value |
 |---|---|
-| Project version | 0.6.1 |
+| Project version | 0.7.0 |
 | Plan | [`PLAN.md`](PLAN.md) |
-| Last updated | 2026-11-27 |
-| Overall status | Working tree 0.6.1: graph traversal, graph PNGs, appendix networks, and gated semantic retrieval (default feature; runtime opt-in); v0.6.0 is the last release |
+| Last updated | 2026-11-29 |
+| Overall status | Release 0.7.0: graph traversal, graph PNGs, appendix networks, gated semantic retrieval (default feature; runtime opt-in), deterministic term-index export, and the published `MCDSEM01` v1 index specification |
 
 ## Status legend
 
@@ -52,7 +52,10 @@ it records.**
 | 7G | Graph PNG rendering and `render_graph` | 1 | 1 | Complete (tracked in `ENHANCEMENT-CHECKLIST.md`) |
 | 7H | Appendix networks | 1 | 1 | Complete (tracked in `ENHANCEMENT-CHECKLIST.md`) |
 | 7I | Optional gated semantic retrieval | 1 | 1 | Complete (tracked in `ENHANCEMENT-CHECKLIST.md`) |
-| **Total (phases 0–7A, 7C–7I)** | | **138** | **138** | **100 %** |
+| 7J | Deterministic term-index export | 4 | 4 | Complete (working tree) |
+| 7K | Citation, non-goal, and index-scale documentation | 3 | 3 | Complete (working tree) |
+| 7L | Semantic index format specification | 4 | 4 | Complete (working tree) |
+| **Total (phases 0–7A, 7C–7L)** | | **149** | **149** | **100 %** |
 
 ---
 
@@ -459,6 +462,55 @@ Tracked in detail by [`ENHANCEMENT-CHECKLIST.md`](ENHANCEMENT-CHECKLIST.md) phas
     (7,042 records, 768 dimensions, 20.66 MiB); 30-query hybrid recall@5 0.567 vs lexical 0.233,
     MRR 0.455 vs 0.183, added p95 75 ms, MCP RSS +20.66 MB; exact/pinyin/Chinese regression
     top-1 unchanged. Decision: accepted with documented limits.
+
+### Phase 7J — Deterministic term-index export
+
+- [x] Add `--export-term-index <path>`, validate its missing-value case, and extend the build-mode
+  mutual exclusion to include it.
+  - Verification: `export_term_index_takes_a_destination_and_excludes_other_build_modes`.
+- [x] Export normalized tone-numbered and toneless pinyin keys, Han simplified/traditional forms,
+  headword, `get_entry` locator, and source for main entries and all four appendices; emit one
+  record per key and target, sorted deterministically, with headword/term/identifier/number
+  fallbacks when pinyin is absent.
+  - Verification: `records_are_sorted_and_duplicate_keys_merge_han_forms`;
+    `export_is_deterministic_sorted_and_every_anchor_resolves`.
+- [x] Validate every exported locator through `get_entry` before writing, and report record counts
+  by source on stderr.
+  - Verification: the real dictionary exported 8,521 records (dictionary 7,282; meridian 403;
+    medicinal 572; formulas 261; weights 3), exit 0; two runs were byte-identical
+    (SHA-256 `ea054580fe073af0d6598cd94161690dd71617b1a6eb31aa77acf667ff2f7cde`).
+- [x] Document the mode and output contract, add `term-index*.json` to `.gitignore`, and update the
+  changelog.
+  - Verification: README, PLAN, CHANGELOG, and `export_output_is_not_a_committed_artifact`.
+
+### Phase 7K — Citation, non-goal, and index-scale documentation
+
+- [x] DR-B4: confirm the citation convention still has an enforcing test; no code change.
+  - Verification: `cargo test --test tools_e2e related_entries_follows_resolved_cross_references`
+    → 1 passed; the test asserts no bare relative `file.md#anchor` in tool text.
+- [x] DR-B5: record the single-dictionary non-goal in `CLAUDE.md`.
+  - Verification: `CLAUDE.md` §“Non-goals” states that additional books and research/RAG mode
+    belong to a separate corpus server.
+- [x] DR-B2: document the 100,000-record / 256 MiB semantic-index ceiling and the corpus boundary.
+  - Verification: `README.md` “Known limitations” and `PLAN.md` §15 state the ceiling and that
+    corpus-scale or quantized indexes belong to the separate corpus server; no behavior changed.
+
+### Phase 7L — Semantic index format specification
+
+- [x] Publish `SEMANTIC-INDEX-FORMAT.md` for `MCDSEM01` version 1: file layout, header fields,
+  record encoding, source mapping, vector normalization, validation, dictionary/profile
+  fingerprints, document construction, identity, and cache-path naming.
+  - Verification: the document is normative and cross-checked against
+    `src/semantic/index.rs`, `src/semantic/document.rs`, and `src/semantic/profiles.rs`.
+- [x] Add a byte-level conformance test that pins the magic, version, header length, exact compact
+  header JSON, record bytes, round-trip parse, and rejection of bad magic/version/source/trailing
+  bytes.
+  - Verification: `cargo test --test semantic_format` → 3 passed.
+- [x] Link the specification from `README.md` and `PLAN.md` and record it in the changelog.
+  - Verification: README semantic section, PLAN §15/§17, CHANGELOG `[Unreleased]`.
+- [x] Run the full gates with the new test.
+  - Verification: default 179 library + 2 evaluator + 37 integration; minimal 122 library +
+    32 integration; clippy and fmt clean in both feature sets.
 
 ---
 
@@ -1159,6 +1211,77 @@ Append newest entries at the bottom. Include date, task, command/evidence, and r
   https://github.com/jangkateri/mcp-chinese-dict-search/releases/tag/v0.6.1.
 - Gates: default 176 unit + 2 evaluator + 31 integration; minimal 120 unit + 29 integration;
   clippy clean in both; fmt clean; dist checksums verify.
+
+### 2026-11-29 — Phase 7J deterministic term-index export
+
+- Added `--export-term-index <path>` with the same one-shot shape as the other build modes:
+  load the dictionary, write the file, report counts, exit without reading stdin. It is mutually
+  exclusive with `--build-indices`, `--build-linked-data`, and `--build-semantic-index`.
+- The export emits one record per normalized key and target, sorted by `key_tone`, source,
+  `anchor`, then `key_toneless`. Keys come from `toned_key`/`toneless_key`; main and appendix Han
+  forms are included, and entries without pinyin fall back to a normalized headword, term, or
+  identifier. Weights sections use their normalized title and section number.
+- Every locator is validated through `get_entry` with the record's source before the file is
+  written, so a duplicate appendix id or an unreachable target fails the export instead of
+  producing a dead record. Appendix 2 and 3 reuse `[01.01.01]`-style numbering; the export uses the
+  term when `appendix_by_id` maps the id to the other source.
+- Real dictionary export: **8,521 records** — dictionary 7,282, meridian 403, medicinal 572,
+  formulas 261, weights 3; exit 0. Two runs were byte-identical, SHA-256
+  `ea054580fe073af0d6598cd94161690dd71617b1a6eb31aa77acf667ff2f7cde`.
+- Tests: `cargo test --all-targets` → **179 library + 2 evaluator + 34 integration**;
+  `cargo test --no-default-features --all-targets` → **122 library + 32 integration**; fmt and
+  clippy clean in both feature sets.
+- Documented in README, PLAN, and CHANGELOG; `.gitignore` now covers `term-index*.json`.
+
+### 2026-11-29 — Phase 7K citation, non-goal, and index-scale documentation
+
+- Confirmed the citation contract remains enforced by the existing `related_entries` end-to-end
+  test: the tool text includes `Source: ` and does not contain a bare relative `14-g.md#` citation.
+  No code change was needed.
+- Added the explicit non-goal to `CLAUDE.md`: additional Chinese-medicine books and a research/RAG
+  mode belong to a separate corpus server; this server stays a single-dictionary lookup and
+  relationship server.
+- Recorded the semantic-index scale boundary in README “Known limitations” and `PLAN.md` §15:
+  100,000 records and 256 MiB, with the byte cap binding at about 65,000 f32 vectors at 1,024
+  dimensions. Corpus-scale and quantized indexes belong to the separate corpus server.
+- Verification: `cargo test --test tools_e2e
+  related_entries_follows_resolved_cross_references` → 1 passed. Documentation-only batch; no
+  runtime behavior or test counts changed.
+
+### 2026-11-29 — Phase 7L semantic index format specification (DR-B1 Option A)
+
+- Published `SEMANTIC-INDEX-FORMAT.md` as the normative `MCDSEM01` version 1 specification:
+  little-endian file layout, JSON header fields, source-byte table, record encoding, vector norm
+  tolerance, validation rules, dictionary and profile fingerprint algorithms, document
+  construction, identity/reuse rules, and cache-path naming.
+- Verified the existing Qwen3 index against the specification: magic `MCDSEM01`, version 1,
+  254-byte header, 7,042 records, 1,024 dimensions, 28,879,512 bytes, exactly
+  `16 + 254 + 7,042 × (1 + 4 + 1,024 × 4)`.
+- Added `tests/semantic_format.rs`, which builds a two-record invented index and pins every byte of
+  the magic, version, header length, compact header JSON, both records, and the round-trip parse.
+  It also verifies rejection of version 2, bad magic, unknown source byte 9, and trailing bytes.
+- Linked the specification from README and PLAN §15/§17 and recorded it in the changelog.
+- Verified the existing Qwen3 index physically matches the spec: magic `MCDSEM01`, version 1,
+  254-byte header, 7,042 records, 1,024 dimensions, 28,879,512 bytes (exact formula match).
+- Verification: `cargo test --test semantic_format` → 3 passed; default suite **179 library +
+  2 evaluator + 37 integration**; minimal suite **122 library + 32 integration**; clippy and fmt
+  clean in both feature sets.
+
+### 2026-11-29 — v0.7.0 release
+
+- Version 0.7.0. New `--export-term-index` mode, published `MCDSEM01` v1 format specification,
+  semantic-index scale-boundary documentation, single-dictionary non-goal, and the single-word
+  semantic similarity floor.
+- Gates: default 179 library + 2 evaluator + 37 integration; minimal 122 library + 32 integration;
+  clippy and fmt clean in both feature sets; schema snapshot unchanged.
+- Windows asset: `mcp-chinese-dict-search-0.7.0-windows-x64.zip`, 2,117,163 bytes; SHA-256
+  `617f4bd9ad2076c8883b974b93a1cdf824d144569d976be3eb814fd5980fa88f`. It contains the server,
+  `evaluate-semantic.exe`, `INSTALL.md`, `install.ps1`, the config example, `LICENSE`,
+  `SHA256SUMS.txt`, and `CHANGELOG.md`; no dictionary data, model, index, cache, or credential.
+- Linux x64 musl archive is produced and attached by the tagged platform workflow. macOS remains
+  a local Apple Silicon/M4 build.
+- Published tag and GitHub release: `v0.7.0`,
+  https://github.com/jangkateri/mcp-chinese-dict-search/releases/tag/v0.7.0.
 
 ---
 
