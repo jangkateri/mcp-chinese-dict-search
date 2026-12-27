@@ -3,6 +3,43 @@
 All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] — 2026-12-27
+
+### Added
+
+- **macOS universal release asset** (`mcp-chinese-dict-search-0.7.1-macos-universal.tar.gz`) for
+  Apple Silicon (M1–M4) and Intel; the archive carries both binaries, `install.sh`,
+  `INSTALL-unix.md`, the docs, `LICENSE`, and `SHA256SUMS`.
+- **`dist/install.sh`**, a POSIX installer shared by Linux and macOS: verifies `SHA256SUMS`, copies
+  the binaries and `LICENSE` to `~/.local/bin` (or `--install-dir`), and prints the MCP client
+  entry; it never copies dictionary data.
+- **`dist/linux-x64/` and `dist/macos-universal/`** prebuilt bundles beside the Windows bundle,
+  mirroring their release archives; `dist/` now carries executables for all three platforms.
+- A **`windows-x64` job** in `.github/workflows/release-platforms.yml` builds the Windows archive
+  on `windows-latest` with the MSVC target; the Linux and macOS archive jobs now package
+  `install.sh`.
+
+### Changed
+
+- `dist/INSTALL-unix.md` now documents the MCP client setup for Claude Code, OpenCode, and
+  DeepSeek Harness on Linux and macOS, and the `install.sh` step.
+- `dist/INSTALL.md` and `README.md` updated to the current client shapes: OpenCode V2
+  `mcp.servers` with optional `protocol: "legacy"`, and DeepSeek Harness
+  `@deepseek-ai/dsh-mcp-manager/server` rows in `$DSH_HOME/profiles/<profile>/cordis.patch.yml`
+  (with the Connectors tab as the alternative).
+- `BUILDING.md` documents the cross-platform `dist/` layout and the archive staging recipe;
+  `dist/SHA256SUMS.txt` refreshed for the Windows bundle.
+- `tests/dist_bundle.rs` guards the Unix executables, `install.sh`, and its checksum file.
+
+### Verification
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`.
+- `install.sh` verified on macOS: checksum verification passes, the installed binary reports
+  0.7.1, and a tampered file is rejected.
+- Semantic indexes unchanged: existing Qwen3 (1024 dimensions, 7,042 records) and EmbeddingGemma
+  (768 dimensions, 7,042 records) indexes report `status: active` against the 0.7.1 binary; no
+  dictionary or vector data changed.
+
 ## [0.7.0] — 2026-11-29
 
 ### Added

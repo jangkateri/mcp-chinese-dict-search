@@ -34,14 +34,45 @@ jobs:
           cp target/x86_64-unknown-linux-musl/release/mcp-chinese-dict-search "$STAGE/"
           cp target/x86_64-unknown-linux-musl/release/evaluate-semantic "$STAGE/"
           cp README.md BUILDING.md CHANGELOG.md LICENSE dist/INSTALL-unix.md "$STAGE/"
-          chmod +x "$STAGE/mcp-chinese-dict-search" "$STAGE/evaluate-semantic"
+          cp dist/install.sh "$STAGE/"
+          chmod +x "$STAGE/mcp-chinese-dict-search" "$STAGE/evaluate-semantic" "$STAGE/install.sh"
           (cd "$STAGE" && sha256sum mcp-chinese-dict-search evaluate-semantic \
-            README.md BUILDING.md CHANGELOG.md LICENSE INSTALL-unix.md > SHA256SUMS)
+            README.md BUILDING.md CHANGELOG.md LICENSE INSTALL-unix.md install.sh > SHA256SUMS)
           tar -czf "mcp-chinese-dict-search-${VERSION}-linux-x64.tar.gz" -C "$STAGE" .
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64
           path: mcp-chinese-dict-search-*-linux-x64.tar.gz
+
+  windows-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Build
+        run: cargo build --release --target x86_64-pc-windows-msvc --bin mcp-chinese-dict-search --bin evaluate-semantic
+      - name: Package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Version = (Select-String -Path Cargo.toml -Pattern '^version = ' | Select-Object -First 1).Line.Split('"')[1]
+          $Stage = "stage-windows"
+          New-Item -ItemType Directory -Force -Path $Stage | Out-Null
+          Copy-Item "target/x86_64-pc-windows-msvc/release/mcp-chinese-dict-search.exe" $Stage -Force
+          Copy-Item "target/x86_64-pc-windows-msvc/release/evaluate-semantic.exe" $Stage -Force
+          Copy-Item dist/INSTALL.md, dist/install.ps1, dist/mcp-config.example.json, LICENSE, CHANGELOG.md $Stage -Force
+          $Files = "mcp-chinese-dict-search.exe", "evaluate-semantic.exe", "install.ps1",
+            "INSTALL.md", "mcp-config.example.json", "LICENSE", "CHANGELOG.md"
+          Get-FileHash ($Files | ForEach-Object { Join-Path $Stage $_ }) -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" } |
+            Set-Content "$Stage/SHA256SUMS.txt"
+          Compress-Archive -Path "$Stage/*" -DestinationPath "mcp-chinese-dict-search-${Version}-windows-x64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: mcp-chinese-dict-search-*-windows-x64.zip
 
   macos-universal:
     if: ${{ vars.ENABLE_MACOS_RUNNER == 'true' }}
@@ -70,9 +101,10 @@ jobs:
             target/aarch64-apple-darwin/release/evaluate-semantic \
             target/x86_64-apple-darwin/release/evaluate-semantic
           cp README.md BUILDING.md CHANGELOG.md LICENSE dist/INSTALL-unix.md "$STAGE/"
-          chmod +x "$STAGE/mcp-chinese-dict-search" "$STAGE/evaluate-semantic"
+          cp dist/install.sh "$STAGE/"
+          chmod +x "$STAGE/mcp-chinese-dict-search" "$STAGE/evaluate-semantic" "$STAGE/install.sh"
           (cd "$STAGE" && shasum -a 256 mcp-chinese-dict-search evaluate-semantic \
-            README.md BUILDING.md CHANGELOG.md LICENSE INSTALL-unix.md > SHA256SUMS)
+            README.md BUILDING.md CHANGELOG.md LICENSE INSTALL-unix.md install.sh > SHA256SUMS)
           tar -czf "mcp-chinese-dict-search-${VERSION}-macos-universal.tar.gz" -C "$STAGE" .
       - uses: actions/upload-artifact@v4
         with:
@@ -80,8 +112,8 @@ jobs:
           path: mcp-chinese-dict-search-*-macos-universal.tar.gz
 
   publish:
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.linux-x64.result == 'success' }}
-    needs: [linux-x64, macos-universal]
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.linux-x64.result == 'success' && needs.windows-x64.result == 'success' }}
+    needs: [linux-x64, windows-x64, macos-universal]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

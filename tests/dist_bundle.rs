@@ -1,7 +1,7 @@
-//! Guards for the deployable Windows bundle in `dist/`.
+//! Guards for the deployable bundles in `dist/`.
 //!
 //! These are text/artifact checks, not runtime tests: they keep the deployment
-//! guide's version in step with the crate and make sure dictionary data and
+//! guides' version in step with the crate and make sure dictionary data and
 //! credentials are never shipped.
 
 use std::path::Path;
@@ -77,6 +77,46 @@ fn bundle_contains_the_binary_and_checksums() {
     ] {
         assert!(sums.contains(file), "SHA256SUMS.txt must list {file}");
     }
+}
+
+#[test]
+fn bundle_contains_the_unix_executables_and_installer() {
+    let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist");
+    for (dir, files) in [
+        (
+            "linux-x64",
+            ["mcp-chinese-dict-search", "evaluate-semantic"],
+        ),
+        (
+            "macos-universal",
+            ["mcp-chinese-dict-search", "evaluate-semantic"],
+        ),
+    ] {
+        for file in files {
+            let path = dist.join(dir).join(file);
+            assert!(path.is_file(), "dist/{dir}/{file} must exist");
+            assert!(
+                path.metadata().expect("metadata reads").len() > 0,
+                "dist/{dir}/{file} must not be empty"
+            );
+        }
+        assert!(
+            dist.join(dir).join("SHA256SUMS").is_file(),
+            "dist/{dir}/SHA256SUMS must exist"
+        );
+        assert!(
+            dist.join(dir).join("install.sh").is_file(),
+            "dist/{dir}/install.sh must exist"
+        );
+        assert!(
+            dist.join(dir).join("INSTALL-unix.md").is_file(),
+            "dist/{dir}/INSTALL-unix.md must exist"
+        );
+    }
+    assert!(
+        dist.join("install.sh").is_file(),
+        "dist/install.sh must exist"
+    );
 }
 
 #[test]

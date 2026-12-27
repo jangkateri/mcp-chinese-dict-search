@@ -20,3 +20,6 @@ DictionarySetupMCP.txt
 
 # Release archives are build artifacts
 dist/*.zip
+
+# Editor/OS metadata
+.DS_Store
