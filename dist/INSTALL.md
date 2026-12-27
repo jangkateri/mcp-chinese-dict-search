@@ -1,6 +1,6 @@
 # mcp-chinese-dict-search — Windows x64 installation
 
-**Version:** 0.7.1
+**Version:** 0.7.2
 
 This bundle contains the MCP stdio server for a local Markdown dictionary. It does **not** contain
 dictionary data. You supply your own `.zip` archive (or the extracted Markdown directory) in the

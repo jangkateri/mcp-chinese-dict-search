@@ -3,6 +3,26 @@
 All notable changes to this project are documented here. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.2] — 2026-12-27
+
+### Fixed
+
+- **`dist/install.sh` printed the wrong DeepSeek Harness setup**: it emitted a single
+  `mcpServers` JSON block for Claude Code, OpenCode, and DeepSeek Harness. DeepSeek Harness is
+  configured through a YAML patch (`cordis.patch.yml`), and OpenCode uses its own `mcp.servers`
+  shape. The script now prints one snippet per client: `mcpServers` JSON for Claude Code,
+  `opencode.jsonc` `mcp.servers` JSON for OpenCode, and the
+  `@deepseek-ai/dsh-mcp-manager/server` `- insert:` YAML row for DeepSeek Harness, matching
+  `dist/INSTALL-unix.md`.
+
+### Verification
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`.
+- `install.sh` output checked on macOS: YAML block parses, checksum verification passes, the
+  installed binary reports 0.7.2.
+- Existing Qwen3 and EmbeddingGemma semantic indexes report `status: active`; no dictionary or
+  vector data changed.
+
 ## [0.7.1] — 2026-12-27
 
 ### Added
