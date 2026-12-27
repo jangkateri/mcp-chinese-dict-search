@@ -98,11 +98,14 @@ Linux native instructions.
 
 ## Platform release workflow
 
-`.github/workflows/release-platforms.yml` builds the non-Windows distributions on native
+`.github/workflows/release-platforms.yml` builds the platform distributions on native
 GitHub-hosted runners:
 
 - **Linux x64** — static `x86_64-unknown-linux-musl` server and evaluator, packaged as
   `mcp-chinese-dict-search-<version>-linux-x64.tar.gz`.
+- **Windows x64** — `x86_64-pc-windows-msvc` server and evaluator on `windows-latest`, packaged as
+  `mcp-chinese-dict-search-<version>-windows-x64.zip` with `INSTALL.md`, `install.ps1`, the config
+  example, `LICENSE`, `CHANGELOG.md`, and `SHA256SUMS.txt`.
 - **macOS universal** — `aarch64-apple-darwin` and `x86_64-apple-darwin` binaries combined with
   `lipo`, packaged as `mcp-chinese-dict-search-<version>-macos-universal.tar.gz`. This runs natively
   on Apple Silicon (M1–M4) and Intel. This job is **optional** and runs only when the repository
@@ -114,7 +117,7 @@ GitHub-hosted runners:
 The macOS job uses `macos-13` and cross-compiles the arm64 slice with the Apple SDK. The binaries
 are not code-signed or notarized; see `dist/INSTALL-unix.md` for the Gatekeeper note.
 
-Windows remains the local `dist/` bundle and is built on Windows.
+The `dist/` Windows bundle can also be refreshed locally on Windows (see above).
 
 ## Semantic feature (default)
 
