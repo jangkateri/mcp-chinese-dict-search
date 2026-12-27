@@ -111,7 +111,7 @@ Installed to: $INSTALL_DIR
 Binaries:     $BIN_NAME, $EVAL_NAME
 The dictionary itself was not copied; it remains at: $DATA_PATH
 
-Add this entry to your MCP client configuration (Claude Code, OpenCode, or DeepSeek Harness):
+Claude Code (~/.claude.json mcpServers) or any client that reads mcpServers JSON:
 
 {
   "mcpServers": {
@@ -122,5 +122,33 @@ Add this entry to your MCP client configuration (Claude Code, OpenCode, or DeepS
   }
 }
 
-See INSTALL-unix.md for the OpenCode and DeepSeek Harness shapes and the semantic options.
+OpenCode (opencode.jsonc, mcp.servers; protocol is optional):
+
+{
+  "mcp": {
+    "servers": {
+      "chinese-medicine-dictionary": {
+        "type": "local",
+        "command": ["$INSTALLED", "--data", "$DATA_PATH"],
+        "protocol": "legacy"
+      }
+    }
+  }
+}
+
+DeepSeek Harness (YAML patch; append to \$DSH_HOME/profiles/<profile>/cordis.patch.yml,
+default ~/.dsh):
+
+- insert:
+    - id: mcp-server-chinese-dict
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: chinese-medicine-dictionary
+        transport: stdio
+        command: '$INSTALLED'
+        args:
+          - --data
+          - '$DATA_PATH'
+
+See INSTALL-unix.md for the full client setup and the semantic options.
 EOF
