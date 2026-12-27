@@ -98,11 +98,14 @@ Linux native instructions.
 
 ## Platform release workflow
 
-`.github/workflows/release-platforms.yml` builds the non-Windows distributions on native
+`.github/workflows/release-platforms.yml` builds the platform distributions on native
 GitHub-hosted runners:
 
 - **Linux x64** — static `x86_64-unknown-linux-musl` server and evaluator, packaged as
   `mcp-chinese-dict-search-<version>-linux-x64.tar.gz`.
+- **Windows x64** — `x86_64-pc-windows-msvc` server and evaluator on `windows-latest`, packaged as
+  `mcp-chinese-dict-search-<version>-windows-x64.zip` with `INSTALL.md`, `install.ps1`, the config
+  example, `LICENSE`, `CHANGELOG.md`, and `SHA256SUMS.txt`.
 - **macOS universal** — `aarch64-apple-darwin` and `x86_64-apple-darwin` binaries combined with
   `lipo`, packaged as `mcp-chinese-dict-search-<version>-macos-universal.tar.gz`. This runs natively
   on Apple Silicon (M1–M4) and Intel. This job is **optional** and runs only when the repository
@@ -114,7 +117,7 @@ GitHub-hosted runners:
 The macOS job uses `macos-13` and cross-compiles the arm64 slice with the Apple SDK. The binaries
 are not code-signed or notarized; see `dist/INSTALL-unix.md` for the Gatekeeper note.
 
-Windows remains the local `dist/` bundle and is built on Windows.
+The `dist/` Windows bundle can also be refreshed locally on Windows (see above).
 
 ## Semantic feature (default)
 
@@ -153,7 +156,9 @@ directly, and reports lexical versus hybrid metrics. See
 
 ## Windows bundle
 
-`dist/` is a self-contained Windows x64 bundle. Refresh it after a release build:
+`dist/` carries the Windows x64 bundle at its top level. `dist/linux-x64/` and
+`dist/macos-universal/` hold the Unix executables, and `dist/install.sh` plus
+`dist/INSTALL-unix.md` serve both Unix platforms. Refresh the Windows files after a release build:
 
 ```powershell
 $Bundle = "dist"
@@ -173,22 +178,32 @@ Never copy the dictionary archive, extracted Markdown, images, an EPUB, or any c
 
 ## Linux/macOS bundle
 
+The archives are produced by `.github/workflows/release-platforms.yml`. Locally, stage the same
+contents:
+
 ```sh
 VERSION=0.7.0
 TARGET=x86_64-unknown-linux-musl
 PLATFORM=linux-x64
-BUNDLE="dist/$PLATFORM"
+STAGE=$(mktemp -d)
 
-mkdir -p "$BUNDLE"
-cp "target/$TARGET/release/mcp-chinese-dict-search" "$BUNDLE/"
-cp LICENSE "$BUNDLE/"
-chmod +x "$BUNDLE/mcp-chinese-dict-search"
-( cd "$BUNDLE" && sha256sum mcp-chinese-dict-search LICENSE > SHA256SUMS.txt )
-tar -czf "dist/mcp-chinese-dict-search-${VERSION}-${PLATFORM}.tar.gz" -C dist "$PLATFORM"
+cp "target/$TARGET/release/mcp-chinese-dict-search" "target/$TARGET/release/evaluate-semantic" "$STAGE/"
+cp README.md BUILDING.md CHANGELOG.md LICENSE dist/INSTALL-unix.md dist/install.sh "$STAGE/"
+chmod +x "$STAGE/mcp-chinese-dict-search" "$STAGE/evaluate-semantic" "$STAGE/install.sh"
+( cd "$STAGE" && sha256sum mcp-chinese-dict-search evaluate-semantic \
+    README.md BUILDING.md CHANGELOG.md LICENSE INSTALL-unix.md install.sh > SHA256SUMS )
+tar -czf "mcp-chinese-dict-search-${VERSION}-${PLATFORM}.tar.gz" -C "$STAGE" .
+rm -rf "$STAGE"
 ```
 
-Add a platform-specific `INSTALL.md` and, if desired, an `install.sh`. It should copy the binary
-to `~/.local/bin` and print the MCP client entry; it must not copy dictionary data.
+`dist/install.sh` is shared by Linux and macOS: it verifies `SHA256SUMS`, copies the binaries and
+`LICENSE` to `~/.local/bin` (or `--install-dir`), and prints the MCP client entry; it never copies
+dictionary data. `dist/INSTALL-unix.md` is the archive's install guide.
+
+`dist/linux-x64/` and `dist/macos-universal/` mirror their release archives: both binaries,
+`install.sh`, `INSTALL-unix.md`, `README.md`, `BUILDING.md`, `CHANGELOG.md`, `LICENSE`, and
+`SHA256SUMS`. Refresh a directory from the built stage (or the published release archive) and
+regenerate its `SHA256SUMS` with the same command used by the workflow.
 
 ## Verify a build
 

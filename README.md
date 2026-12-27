@@ -212,14 +212,18 @@ the command as an array:
           "C:/path/to/mcp-chinese-dict-search.exe",
           "--data", "C:/path/to/mcp-dict-data",
           "--pages-dir", "C:/path/to/mcp-dict-pages"
-        ]
+        ],
+        "protocol": "legacy"
       }
     }
   }
 }
 ```
 
-The CLI writes the same entry:
+`protocol: "legacy"` skips OpenCode's probe for the 2026-07-28 revision; this server negotiates the
+legacy `initialize` handshake (2025-11-25) and falls back automatically, so the field is optional.
+Use `disabled` (not `enabled`) to keep the entry without connecting it, and `environment` for
+variables. The CLI writes the same entry:
 
 ```sh
 opencode mcp add chinese-medicine-dictionary -- \
@@ -233,14 +237,15 @@ entry, check which shape your version expects.
 
 ### DeepSeek Harness (`dsh`)
 
-DSH configures MCP servers through `@deepseek-ai/dsh-mcp-client` in a YAML patch. Add this block to
-`~/.dsh/profiles/<profile>/cordis.patch.yml` (or `~/.dsh/cordis.patch.yml` for every profile). If the
+The Web and Desktop profiles mount the MCP server manager. Declare the server as its own
+`@deepseek-ai/dsh-mcp-manager/server` row in `$DSH_HOME/profiles/<profile>/cordis.patch.yml`
+(`$DSH_HOME` defaults to `~/.dsh`; use `$DSH_HOME/cordis.patch.yml` for every profile). If the
 generated file contains `[]`, replace that `[]` with the block rather than appending to it:
 
 ```yaml
 - insert:
-    - id: mcp-chinese-dict
-      name: '@deepseek-ai/dsh-mcp-client'
+    - id: mcp-server-chinese-dict
+      name: '@deepseek-ai/dsh-mcp-manager/server'
       config:
         serverName: chinese-medicine-dictionary
         transport: stdio
@@ -252,15 +257,24 @@ generated file contains `[]`, replace that `[]` with the block rather than appen
           - 'C:/path/to/mcp-dict-pages'
 ```
 
+On DSH 0.3.0 and later, Settings → Plugins → Experimental plugins → Connectors → Add MCP server
+writes a row of the same form (`mcp-server-<id>`) and is an alternative to editing YAML. The plain
+`@deepseek-ai/dsh-mcp-client` plugin row remains available for pinned compositions and agent
+presets; the manager/server row is what the Connectors form saves and lets one server be edited
+without restating the others. DSH strips inherited variables whose names contain `TOKEN`, `KEY`,
+`SECRET`, or `PASSWORD`, and every `DSH_*` variable, before starting a stdio server; pass anything
+the server needs in `env`.
+
 The tools register as `mcp__chinese-medicine-dictionary__search_dictionary`,
 `mcp__chinese-medicine-dictionary__get_entry`,
 `mcp__chinese-medicine-dictionary__related_entries`,
 `mcp__chinese-medicine-dictionary__render_graph`,
 `mcp__chinese-medicine-dictionary__related_network`, and
 `mcp__chinese-medicine-dictionary__render_network`. `dsh --profile <profile> --dump-config` shows whether
-the entry was composed. DSH 0.2.x ships the client; do not install `@deepseek-ai/dsh-mcp-client`
-separately. DSH supports MCP tools and resources, but not prompt templates, so the `citation` prompt
-is unavailable there; the server instruction `tcm citation <anchor>` still maps to `get_entry`.
+the row was composed. DSH 0.2.x and later ship the client and manager; do not install
+`@deepseek-ai/dsh-mcp-client` separately. DSH supports MCP tools and resources, but not prompt
+templates, so the `citation` prompt is unavailable there; the server instruction
+`tcm citation <anchor>` still maps to `get_entry`.
 
 ### Other clients
 
@@ -866,7 +880,7 @@ mcp-chinese-dict-search/
 │   ├── support/mod.rs
 │   ├── support/fixture.rs       # invented corpus, written at test time
 │   ├── stdio_contract.rs / tools_e2e.rs / real_data.rs / dist_bundle.rs
-├── dist/                        # Windows x64 deployment bundle
+├── dist/                        # Windows, Linux, and macOS deployment bundles
 ├── PLAN.md / CHECKLIST.md / CLAUDE.md
 ├── Cargo.toml / Cargo.lock / rustfmt.toml
 └── LICENSE
